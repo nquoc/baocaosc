@@ -3,7 +3,7 @@
  */
 
 /* ---------- Chuyển đổi & Lưu vết Tab (F5 giữ nguyên tab hiện tại) ---------- */
-const VALID_TABS = ['overview', 'pivot', 'target', 'kpi', 'kpionline', 'impactonline', 'phancung', 'baocaosc', 'dataton', 'baocao'];
+const VALID_TABS = ['overview', 'pivot', 'target', 'kpi', 'kpionline', 'impactonline', 'atcoffline', 'phancung', 'baocaosc', 'dataton', 'baocao'];
 
 function switchTab(tab) {
   if (!VALID_TABS.includes(tab)) {
@@ -31,7 +31,7 @@ function switchTab(tab) {
   if ($('tabBtnBaoCao')) $('tabBtnBaoCao').className = 'tab-btn' + (tab === 'baocao' ? ' active' : '');
 
   // Cập nhật trạng thái Dropdown KPI SC
-  const isKpiActive = (tab === 'kpi' || tab === 'kpionline' || tab === 'impactonline');
+  const isKpiActive = (tab === 'kpi' || tab === 'kpionline' || tab === 'impactonline' || tab === 'atcoffline');
   if ($('tabBtnKpiSc')) {
     $('tabBtnKpiSc').className = 'tab-btn tab-dropdown-btn' + (isKpiActive ? ' active' : '');
     let kpiLabel = '📈 KPI SC <span class="tab-caret">▼</span>';
@@ -41,6 +41,8 @@ function switchTab(tab) {
       kpiLabel = '📈 KPI SC: Offline <span class="tab-caret">▼</span>';
     } else if (tab === 'impactonline') {
       kpiLabel = '📈 KPI SC: Impact Online <span class="tab-caret">▼</span>';
+    } else if (tab === 'atcoffline') {
+      kpiLabel = '📈 KPI SC: Kiểm Soát ATC <span class="tab-caret">▼</span>';
     }
     $('tabBtnKpiSc').innerHTML = kpiLabel;
   }
@@ -52,6 +54,9 @@ function switchTab(tab) {
   }
   if ($('tabItemImpactOnline')) {
     $('tabItemImpactOnline').className = 'tab-dropdown-item' + (tab === 'impactonline' ? ' active' : '');
+  }
+  if ($('tabItemAtcOffline')) {
+    $('tabItemAtcOffline').className = 'tab-dropdown-item' + (tab === 'atcoffline' ? ' active' : '');
   }
   if ($('tabBtnImpactOnline')) {
     $('tabBtnImpactOnline').className = 'tab-btn' + (tab === 'impactonline' ? ' active' : '');
@@ -67,12 +72,13 @@ function switchTab(tab) {
   $('kpiSection').style.display = tab === 'kpi' ? 'block' : 'none';
   if ($('kpionlineSection')) $('kpionlineSection').style.display = tab === 'kpionline' ? 'block' : 'none';
   if ($('impactonlineSection')) $('impactonlineSection').style.display = tab === 'impactonline' ? 'block' : 'none';
+  if ($('atcofflineSection')) $('atcofflineSection').style.display = tab === 'atcoffline' ? 'block' : 'none';
   if ($('phancungSection')) $('phancungSection').style.display = tab === 'phancung' ? 'block' : 'none';
   if ($('baocaoscSection')) $('baocaoscSection').style.display = tab === 'baocaosc' ? 'block' : 'none';
   if ($('datatonSection')) $('datatonSection').style.display = tab === 'dataton' ? 'block' : 'none';
   if ($('baocaoSection')) $('baocaoSection').style.display = tab === 'baocao' ? 'block' : 'none';
 
-  $('filters').style.display = (tab === 'target' || tab === 'kpi' || tab === 'kpionline' || tab === 'impactonline' || tab === 'phancung' || tab === 'baocaosc' || tab === 'dataton' || tab === 'baocao') ? 'none' : 'flex';
+  $('filters').style.display = (tab === 'target' || tab === 'kpi' || tab === 'kpionline' || tab === 'impactonline' || tab === 'atcoffline' || tab === 'phancung' || tab === 'baocaosc' || tab === 'dataton' || tab === 'baocao') ? 'none' : 'flex';
 
   if (tab === 'overview' || tab === 'pivot') {
     if ((!S.month || S.month === 'all') && typeof getDefaultMonth === 'function') {
@@ -119,6 +125,14 @@ function switchTab(tab) {
       loadImpactOnline(false);
     } else {
       renderImpactOnline();
+    }
+  } else if (tab === 'atcoffline') {
+    if (typeof loadAtcOffline === 'function') {
+      if (!ATC_OFFLINE_STATE.nam.length && !ATC_OFFLINE_STATE.bac.length) {
+        loadAtcOffline(false);
+      } else {
+        renderAtcOffline();
+      }
     }
   } else if (tab === 'phancung') {
     if (!PHANCUNG_STATE.data || !PHANCUNG_SOURCE_STATE.data || !PHANCUNG_SALE_STATE.data) {
@@ -511,19 +525,19 @@ async function startBackgroundPrefetch(forceAll = false) {
   const tasks = [
     {
       name: 'KPI Offline',
-      label: 'KPI Offline (1/6)',
+      label: 'KPI Offline (1/7)',
       check: () => !forceAll && typeof KPI_RAW_DATA !== 'undefined' && Array.isArray(KPI_RAW_DATA) && KPI_RAW_DATA.length > 0,
       run: () => typeof loadKpi === 'function' ? loadKpi(forceAll, true) : null
     },
     {
       name: 'KPI Online',
-      label: 'KPI Online (2/6)',
+      label: 'KPI Online (2/7)',
       check: () => !forceAll && typeof KPI_ONLINE_STATE !== 'undefined' && KPI_ONLINE_STATE && KPI_ONLINE_STATE.data,
       run: () => typeof loadKpiOnline === 'function' ? loadKpiOnline(forceAll, true) : null
     },
     {
       name: 'Báo Cáo SC',
-      label: 'Báo Cáo SC (3/6)',
+      label: 'Báo Cáo SC (3/7)',
       check: () => !forceAll && typeof BAOCAOSC_STATE !== 'undefined' && BAOCAOSC_STATE && BAOCAOSC_STATE.activeRate,
       run: async () => {
         if (typeof loadBaoCaoSc === 'function') await loadBaoCaoSc(forceAll, true);
@@ -532,21 +546,27 @@ async function startBackgroundPrefetch(forceAll = false) {
     },
     {
       name: 'DS Phần Cứng',
-      label: 'Phần Cứng (4/6)',
+      label: 'Phần Cứng (4/7)',
       check: () => !forceAll && typeof PHANCUNG_STATE !== 'undefined' && PHANCUNG_STATE && PHANCUNG_STATE.data && typeof PHANCUNG_SALE_STATE !== 'undefined' && PHANCUNG_SALE_STATE.data,
       run: () => typeof loadPhanCung === 'function' ? loadPhanCung(forceAll, true) : null
     },
     {
       name: 'Data Tồn',
-      label: 'Data Tồn (5/6)',
+      label: 'Data Tồn (5/7)',
       check: () => !forceAll && typeof DATATON_STATE !== 'undefined' && DATATON_STATE && DATATON_STATE.online,
       run: () => typeof loadDataTon === 'function' ? loadDataTon(forceAll, true) : null
     },
     {
       name: 'Impact Online',
-      label: 'Impact Online (6/6)',
+      label: 'Impact Online (6/7)',
       check: () => !forceAll && typeof IMPACT_ONLINE_STATE !== 'undefined' && IMPACT_ONLINE_STATE && (IMPACT_ONLINE_STATE.muc1 || IMPACT_ONLINE_STATE.muc2),
       run: () => typeof loadImpactOnline === 'function' ? loadImpactOnline(forceAll, true) : null
+    },
+    {
+      name: 'Kiểm Soát ATC OFFLINE',
+      label: 'Kiểm Soát ATC (7/7)',
+      check: () => !forceAll && typeof ATC_OFFLINE_STATE !== 'undefined' && ATC_OFFLINE_STATE && (ATC_OFFLINE_STATE.nam.length > 0 || ATC_OFFLINE_STATE.bac.length > 0),
+      run: () => typeof loadAtcOffline === 'function' ? loadAtcOffline(forceAll, true) : null
     }
   ];
 
@@ -572,7 +592,7 @@ async function startBackgroundPrefetch(forceAll = false) {
 
   PRELOAD_STATUS.running = false;
   PRELOAD_STATUS.done = true;
-  updatePreloadBadge('Đã đồng bộ mới nhất tất cả các tab (6/6)', 'done');
+  updatePreloadBadge('Đã đồng bộ mới nhất tất cả các tab (7/7)', 'done');
   console.log('%c[PRELOAD] 🎉 Hoàn tất nạp trước toàn bộ các tab! Mọi tab hiện đã sẵn sàng xem tức thì.', 'color:#10b981;font-weight:bold;font-size:12px');
 
   // Sau 4 giây, rút gọn badge lại thành thông báo ngắn gọn
@@ -625,6 +645,8 @@ async function reloadAllDashboardData() {
       await loadKpiOnline(true, false);
     } else if (activeTab === 'impactonline') {
       await loadImpactOnline(true, false);
+    } else if (activeTab === 'atcoffline') {
+      if (typeof loadAtcOffline === 'function') await loadAtcOffline(true, false);
     } else if (activeTab === 'kpi') {
       await loadKpi(true, false);
     } else if (activeTab === 'phancung') {

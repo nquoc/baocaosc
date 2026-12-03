@@ -28,6 +28,7 @@ def get_bot_config():
 
 SPREADSHEET_ID = "1Wghthkrt0A8QQ08gDVSnQO55ix8CGCZHt87qhRcpKEY"
 RETAIL_SPREADSHEET_ID = "12nWROazTrZvDR6NCVcCVhzfLr2lmrsctpavm2g_9RyQ"
+ATC_OFFLINE_SPREADSHEET_ID = "1WmQSLxdG8JU72ndQdPj7bjkI21xxorUco6gmSKYzfFs"
 
 
 def update_baocaotong(here):
@@ -122,9 +123,50 @@ def update_tiep_trien_khai(here):
         print('Loi khi dong bo tiep trien khai:', e)
 
 
+def update_atc_offline(here):
+    print('[3/3] Dang dong bo sheet "Kiem Soat ATC OFFLINE" (Mien Nam & Mien Bac)...')
+    try:
+        from google.oauth2 import service_account
+        from googleapiclient.discovery import build
+        bot_cfg = get_bot_config()
+        creds = service_account.Credentials.from_service_account_info(
+            bot_cfg,
+            scopes=['https://www.googleapis.com/auth/spreadsheets.readonly']
+        )
+        service = build('sheets', 'v4', credentials=creds)
+        res = service.spreadsheets().values().batchGet(
+            spreadsheetId=ATC_OFFLINE_SPREADSHEET_ID,
+            ranges=["'Mien Nam'!A1:Z", "'Mien Bac'!A1:Z"]
+        ).execute()
+        # Cat bo cac dong trong (hoac chi co STT / checkbox FALSE/FALSE o cuoi sheet) de file snapshot gon nhe
+        for vr in res.get('valueRanges', []):
+            vals = vr.get('values', [])
+            if vals:
+                header = vals[0]
+                is_bac = 'STT' in [str(h).strip().upper() for h in header[:2]]
+                cleaned = [header]
+                for row in vals[1:]:
+                    check_cells = row[1:] if is_bac else row
+                    non_empty = [
+                        str(c).strip() for c in check_cells
+                        if str(c).strip() not in ('', 'FALSE', 'TRUE', 'false', 'true')
+                    ]
+                    if non_empty:
+                        cleaned.append(row)
+                vr['values'] = cleaned
+        res['updatedAt'] = datetime.now().isoformat()
+        target_file = os.path.join(here, 'js', 'snapshot_atc_offline.js')
+        with open(target_file, 'w', encoding='utf-8') as f:
+            f.write('window.SNAPSHOT_ATC_OFFLINE = ' + json.dumps(res, ensure_ascii=False) + ';\n')
+        print('Da ghi js/snapshot_atc_offline.js thanh cong!')
+    except Exception as e:
+        print('Loi khi dong bo ATC OFFLINE:', e)
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     update_tiep_trien_khai(here)
+    update_atc_offline(here)
     update_baocaotong(here)
 
 

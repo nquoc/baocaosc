@@ -77,6 +77,7 @@ const CACHE_KEY_PHANCUNG_CONVERSION = 'phancung_conversion_data';
 const CACHE_KEY_BAOCAOSC = 'baocaosc_data_v5';
 const CACHE_KEY_KPI_ONLINE = 'kpi_online_data';
 const CACHE_KEY_IMPACT_ONLINE = 'impactonline_data_v1';
+const CACHE_KEY_ATC_OFFLINE = 'atc_offline_data_v1';
 const CACHE_KEY_DATATON = 'dataton_data';
 
 // Hằng số tính ngày công & bảng màu
