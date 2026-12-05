@@ -90,7 +90,8 @@ def update_tiep_trien_khai(here):
             "'Các tiệp triển khai'!Q1:T20",
             "'Data tồn'!A1:K15",
             "'Khách ký mới'!A1:E6",
-            "'Các tiệp triển khai'!V1:X20"
+            "'Các tiệp triển khai'!V1:X20",
+            "'Impact theo tệp /ngành hàng'!A1:Z25"
         ]
         res = service.spreadsheets().values().batchGet(
             spreadsheetId=SPREADSHEET_ID,

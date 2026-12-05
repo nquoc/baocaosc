@@ -16,12 +16,13 @@ const SA_RANGES = [
   `'${SA_SHEET_NAME}'!Q1:T20`,  // Mục 8.4: Nhóm Hỗ trợ Tái ký (cột Q:T)
   `'Data tồn'!A1:K15`,          // Mục 9: Data tồn Tháng 11 (Offline & Online)
   `'Khách ký mới'!A1:E6`,       // Mục 7: Tỷ Lệ Chăm Khách New T11
-  `'${SA_SHEET_NAME}'!V1:X20`   // Mục 8.5: Tệp Gọi Data Máy POS Lock (cột V:X)
+  `'${SA_SHEET_NAME}'!V1:X20`,  // Mục 8.5: Tệp Gọi Data Máy POS Lock (cột V:X)
+  `'Impact theo tệp /ngành hàng'!A1:Z25` // Mục 5.1.2 & 5.1.3: Impact theo Nguồn Data & Ngành Hàng (Tháng 11, Tháng 12...)
 ];
 
 const BOT_API_URL = 'https://script.google.com/macros/s/AKfycbwHmR0xSG4uZrBdyPrv-lypX5qjP1bOC2Ca1_8vY1oRfIAe_LeFnJa7wAWrGzCmPrU/exec?apiKey=my_secret_token_2026';
 
-const CACHE_KEY_TIEPTRIENKHAI = 'tiep_trien_khai_data_v7';
+const CACHE_KEY_TIEPTRIENKHAI = 'tiep_trien_khai_data_v8';
 
 // Bộ nhớ đệm token & cấu hình bot trong phiên (tránh sinh token liên tục)
 let _gSaConfig = null;
@@ -247,7 +248,8 @@ async function fetchTiepTrienKhaiFromGoogleSheets(isRetry = false) {
       primaryJson.valueRanges[3],
       primaryJson.valueRanges[4],
       primaryJson.valueRanges[5],
-      primaryJson.valueRanges[6]
+      primaryJson.valueRanges[6],
+      primaryJson.valueRanges[7]
     ]
   };
 }
@@ -920,6 +922,101 @@ function parseDataTonSheet(rows) {
   };
 }
 
+/**
+ * Chuẩn hóa Mục 5.1.2 & 5.1.3 từ sheet 'Impact theo tệp /ngành hàng' (A1:Z25)
+ * Hỗ trợ nhiều khối tháng đặt ngang nhau (VD: THÁNG 11 ở A:D, THÁNG 12 ở F:I...)
+ */
+function parseImpactSourceIndustryMonths(rows) {
+  if (!Array.isArray(rows) || rows.length < 4) return null;
+
+  // Tìm các dòng đánh dấu khối tháng (VD: row 0 cho Nguồn Data, row 13 cho Ngành Hàng)
+  const blockRows = [];
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const hasMonthHeader = row.some(c => /^tháng\s*\d+/i.test(String(c || '').trim()));
+    if (hasMonthHeader) blockRows.push(r);
+  }
+  if (!blockRows.length) return null;
+
+  const srcStartRow = blockRows[0];
+  const indStartRow = blockRows.length >= 2 ? blockRows[1] : rows.length;
+
+  const normalizeMonthMeta = rawTitle => {
+    const t = String(rawTitle || '').trim();
+    const m = t.match(/tháng\s*(\d+)/i);
+    if (!m) return { key: t.toLowerCase(), label: t };
+    const num = parseInt(m[1], 10);
+    return { key: `t${num}`, label: `Tháng ${num}` };
+  };
+
+  // Quét các cột tháng ở khối Nguồn Data (khối trên)
+  const monthColsTop = [];
+  const topHeaderRow = rows[srcStartRow] || [];
+  for (let c = 0; c < topHeaderRow.length; c++) {
+    const cell = String(topHeaderRow[c] || '').trim();
+    if (/^tháng\s*\d+/i.test(cell)) {
+      const meta = normalizeMonthMeta(cell);
+      monthColsTop.push({ ...meta, col: c });
+    }
+  }
+
+  // Quét các cột tháng ở khối Ngành Hàng (khối dưới)
+  const monthColMapBottom = {};
+  if (indStartRow < rows.length) {
+    const botHeaderRow = rows[indStartRow] || [];
+    for (let c = 0; c < botHeaderRow.length; c++) {
+      const cell = String(botHeaderRow[c] || '').trim();
+      if (/^tháng\s*\d+/i.test(cell)) {
+        const meta = normalizeMonthMeta(cell);
+        monthColMapBottom[meta.key] = c;
+      }
+    }
+  }
+
+  const sliceBlock = (startR, endR, colIdx) => {
+    if (colIdx == null || colIdx < 0) return [];
+    const out = [];
+    for (let r = startR + 1; r < endR; r++) {
+      const row = rows[r] || [];
+      const slice = [
+        row[colIdx] != null ? row[colIdx] : '',
+        row[colIdx + 1] != null ? row[colIdx + 1] : '',
+        row[colIdx + 2] != null ? row[colIdx + 2] : '',
+        row[colIdx + 3] != null ? row[colIdx + 3] : ''
+      ];
+      if (slice.some(x => String(x).trim() !== '')) {
+        out.push(slice);
+      }
+    }
+    return out;
+  };
+
+  const months = [];
+  const byKey = {};
+
+  monthColsTop.forEach(mc => {
+    const sourceRows = sliceBlock(srcStartRow, indStartRow, mc.col);
+    const botCol = monthColMapBottom[mc.key] != null ? monthColMapBottom[mc.key] : mc.col;
+    const industryRows = indStartRow < rows.length ? sliceBlock(indStartRow, rows.length, botCol) : [];
+    if (sourceRows.length >= 2 || industryRows.length >= 2) {
+      const entry = {
+        key: mc.key,
+        label: mc.label,
+        sourceRows,
+        industryRows
+      };
+      months.push(entry);
+      byKey[mc.key] = entry;
+    }
+  });
+
+  if (!months.length) return null;
+
+  // Mặc định chọn tháng mới nhất ở cuối (VD: Tháng 12)
+  const latestKey = months[months.length - 1].key;
+  return { months, byKey, latestKey };
+}
+
 /* ==========================================================================
    3. GLOBAL STATE & SMART CACHE MANAGEMENT
    ========================================================================== */
@@ -932,6 +1029,7 @@ let TIEP_TRIEN_KHAI_STATE = {
   posLock: null,
   dataTon: null,
   careRate: null,
+  impactMonths: null,
   activeTab: 'all', // 'all' | 'fnb' | 'booking' | 'retail' | 'taiky' | 'poslock'
   activeDataTonTab: 'all', // 'all' | 'offline' | 'online'
   savedAt: 0,
@@ -992,6 +1090,12 @@ async function loadTiepTrienKhaiData(forceReload = false, isSilent = false) {
         if (typeof BAOCAOSC_STATE !== 'undefined') {
           if (cached.rawFnb) BAOCAOSC_STATE.fnbIssue = cached.rawFnb;
           if (cached.dataTon) BAOCAOSC_STATE.dataTon = cached.dataTon;
+          if (cached.impactMonths) {
+            BAOCAOSC_STATE.impactMonths = cached.impactMonths;
+            if (typeof renderBaoCaoScImpactBlock === 'function') {
+              renderBaoCaoScImpactBlock();
+            }
+          }
           if (cached.careRate) {
             BAOCAOSC_STATE.careRate = cached.careRate;
             if (typeof normalizeCareRateData === 'function') {
@@ -1047,6 +1151,7 @@ async function loadTiepTrienKhaiData(forceReload = false, isSilent = false) {
           posLock: TIEP_TRIEN_KHAI_STATE.posLock,
           dataTon: TIEP_TRIEN_KHAI_STATE.dataTon,
           careRate: TIEP_TRIEN_KHAI_STATE.careRate,
+          impactMonths: TIEP_TRIEN_KHAI_STATE.impactMonths,
           rawFnb: batchData.valueRanges[0].values,
           savedAt: Date.now(),
           timeStr: TIEP_TRIEN_KHAI_STATE.timeStr
@@ -1095,6 +1200,7 @@ function _applyRawRanges(valueRanges, source) {
   const dataTonRows = valueRanges[4]?.values || [];
   const careRows = valueRanges[5]?.values || [];
   const posLockRows = valueRanges[6]?.values || [];
+  const impactSrcIndRows = valueRanges[7]?.values || [];
 
   const parsedFnb = parseTiepTrienKhaiFnb(fnbRows);
   const parsedBooking = parseTiepTrienKhaiBooking(bookingRows);
@@ -1102,6 +1208,7 @@ function _applyRawRanges(valueRanges, source) {
   const parsedTaiKy = parseTiepTrienKhaiTaiKy(taiKyRows);
   const parsedDataTon = parseDataTonSheet(dataTonRows);
   const parsedPosLock = parseTiepTrienKhaiPosLock(posLockRows);
+  const parsedImpactMonths = parseImpactSourceIndustryMonths(impactSrcIndRows);
 
   const now = new Date();
   const timeStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -1114,6 +1221,7 @@ function _applyRawRanges(valueRanges, source) {
     posLock: parsedPosLock,
     dataTon: parsedDataTon,
     careRate: careRows.length ? careRows : (TIEP_TRIEN_KHAI_STATE?.careRate || null),
+    impactMonths: parsedImpactMonths || TIEP_TRIEN_KHAI_STATE?.impactMonths || null,
     activeTab: TIEP_TRIEN_KHAI_STATE.activeTab || 'all',
     activeDataTonTab: TIEP_TRIEN_KHAI_STATE.activeDataTonTab || 'all',
     savedAt: Date.now(),
@@ -1125,6 +1233,12 @@ function _applyRawRanges(valueRanges, source) {
   if (typeof BAOCAOSC_STATE !== 'undefined') {
     BAOCAOSC_STATE.fnbIssue = fnbRows;
     BAOCAOSC_STATE.dataTon = parsedDataTon;
+    if (parsedImpactMonths) {
+      BAOCAOSC_STATE.impactMonths = parsedImpactMonths;
+      if (typeof renderBaoCaoScImpactBlock === 'function') {
+        renderBaoCaoScImpactBlock();
+      }
+    }
     if (careRows.length) {
       BAOCAOSC_STATE.careRate = careRows;
       if (typeof normalizeCareRateData === 'function') {

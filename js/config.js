@@ -165,7 +165,7 @@ let PHANCUNG_CONVERSION_STATE = { data: null, savedAt: 0, timeStr: '' };
 let PHANCUNG_CONVERSION_SORT = { k: 'default', dir: 1 };
 
 // Trạng thái Tab 6: BÁO CÁO SC
-let BAOCAOSC_STATE = { muctieuOffline: null, muctieuOnline: null, monthlyInactive: null, activeRate: null, careRate: null, fnbIssue: null, provinceImpact: null, headcountRegion: null, headcountProvince: null, impactDataSource: null, impactIndustry: null, kpiOnlineT9: null, kpiOfflineT10: null, savedAt: 0, timeStr: '' };
+let BAOCAOSC_STATE = { muctieuOffline: null, muctieuOnline: null, monthlyInactive: null, activeRate: null, careRate: null, fnbIssue: null, provinceImpact: null, headcountRegion: null, headcountProvince: null, impactDataSource: null, impactIndustry: null, impactMonths: null, kpiOnlineT9: null, kpiOfflineT10: null, savedAt: 0, timeStr: '' };
 let BAOCAOSC_SEARCH = '';
 let BAOCAOSC_SORT = { k: 'mNum', dir: 1 };
 let BAOCAOSC_MONTHLY_INACTIVE_SEARCH = '';

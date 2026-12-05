@@ -1146,7 +1146,9 @@ function renderBaoCaoSc() {
     }
   }
 
-  if (BAOCAOSC_STATE.impactDataSource || BAOCAOSC_STATE.impactIndustry) {
+  if (typeof renderBaoCaoScImpactBlock === 'function') {
+    renderBaoCaoScImpactBlock();
+  } else if (BAOCAOSC_STATE.impactDataSource || BAOCAOSC_STATE.impactIndustry) {
     const parsedSource = BAOCAOSC_STATE.impactDataSource ? normalizeImpactTableData(BAOCAOSC_STATE.impactDataSource) : null;
     const parsedIndustry = BAOCAOSC_STATE.impactIndustry ? normalizeImpactTableData(BAOCAOSC_STATE.impactIndustry) : null;
     renderBaoCaoScImpactSummaryCards(parsedSource, parsedIndustry);
@@ -1229,6 +1231,11 @@ async function loadBaoCaoSc(forceReload = false, isSilent = false) {
         if (!BAOCAOSC_STATE.careRate && typeof SNAPSHOT_TIEP_TRIEN_KHAI !== 'undefined' && Array.isArray(SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges) && SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges[5]?.values) {
           BAOCAOSC_STATE.careRate = SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges[5].values;
         }
+        // Nạp impactMonths từ SNAPSHOT_TIEP_TRIEN_KHAI nếu chưa có
+        if (!BAOCAOSC_STATE.impactMonths && typeof SNAPSHOT_TIEP_TRIEN_KHAI !== 'undefined' && Array.isArray(SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges) && SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges[7]?.values && typeof parseImpactSourceIndustryMonths === 'function') {
+          BAOCAOSC_STATE.impactMonths = parseImpactSourceIndustryMonths(SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges[7].values);
+          if (typeof renderBaoCaoScImpactBlock === 'function') renderBaoCaoScImpactBlock();
+        }
         // Không return! Tự động tiếp tục gọi API Google Sheets để kéo số mới nhất
       }
     } catch (e) {
@@ -1292,6 +1299,19 @@ async function loadBaoCaoSc(forceReload = false, isSilent = false) {
     const now = new Date();
     const timeStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
+    const resolvedImpactMonths = (typeof TIEP_TRIEN_KHAI_STATE !== 'undefined' && TIEP_TRIEN_KHAI_STATE.impactMonths)
+      ? TIEP_TRIEN_KHAI_STATE.impactMonths
+      : (BAOCAOSC_STATE.impactMonths
+          ? BAOCAOSC_STATE.impactMonths
+          : ((typeof SNAPSHOT_TIEP_TRIEN_KHAI !== 'undefined' && Array.isArray(SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges) && SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges[7]?.values && typeof parseImpactSourceIndustryMonths === 'function')
+              ? parseImpactSourceIndustryMonths(SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges[7].values)
+              : null));
+
+    const activeImpKey = (typeof BAOCAOSC_IMPACT_MONTH !== 'undefined' && BAOCAOSC_IMPACT_MONTH && resolvedImpactMonths?.byKey?.[BAOCAOSC_IMPACT_MONTH])
+      ? BAOCAOSC_IMPACT_MONTH
+      : (resolvedImpactMonths?.latestKey || '');
+    const activeImpEntry = activeImpKey && resolvedImpactMonths?.byKey ? resolvedImpactMonths.byKey[activeImpKey] : null;
+
     BAOCAOSC_STATE = {
       muctieuOffline: resMuctieuOffline && resMuctieuOffline.data ? resMuctieuOffline.data : null,
       muctieuOnline: resMuctieuOnline && resMuctieuOnline.data ? resMuctieuOnline.data : null,
@@ -1304,8 +1324,9 @@ async function loadBaoCaoSc(forceReload = false, isSilent = false) {
             : (resCare && resCare.data ? resCare.data : null)),
       fnbIssue: resFnbIssue && resFnbIssue.data ? resFnbIssue.data : null,
       provinceImpact: resProvince && resProvince.data ? resProvince.data : null,
-      impactDataSource: resImpactDataSource && resImpactDataSource.data ? resImpactDataSource.data : null,
-      impactIndustry: resImpactIndustry && resImpactIndustry.data ? resImpactIndustry.data : null,
+      impactMonths: resolvedImpactMonths,
+      impactDataSource: activeImpEntry ? activeImpEntry.sourceRows : (resImpactDataSource && resImpactDataSource.data ? resImpactDataSource.data : null),
+      impactIndustry: activeImpEntry ? activeImpEntry.industryRows : (resImpactIndustry && resImpactIndustry.data ? resImpactIndustry.data : null),
       headcountRegion: resHeadcountRegion && resHeadcountRegion.data ? resHeadcountRegion.data : null,
       headcountProvince: resHeadcountProvince && resHeadcountProvince.data ? resHeadcountProvince.data : null,
       kpiOnlineT9: resKpiOnlineT9 && resKpiOnlineT9.data ? resKpiOnlineT9.data : null,
@@ -2872,7 +2893,11 @@ function parseBscPct(val) {
   }
   const s = String(val).trim();
   const isPercentSign = s.includes('%');
-  const n = parseFloat(s.replace(/%/g, '').replace(/,/g, ''));
+  const cleaned = s.replace(/%/g, '').replace(/\s+/g, '');
+  const normalizedNumStr = (cleaned.includes(',') && cleaned.includes('.'))
+    ? cleaned.replace(/,/g, '')
+    : cleaned.replace(/,/g, '.');
+  const n = parseFloat(normalizedNumStr);
   if (isNaN(n)) return 0;
   if (!isPercentSign && n > 0 && n <= 10) {
     return n * 100;
@@ -2957,6 +2982,55 @@ function getImpactRateColor(rate) {
 
 let BAOCAOSC_IMPACT_SOURCE_SORT = { k: 'rate', dir: -1 };
 let BAOCAOSC_IMPACT_INDUSTRY_SORT = { k: 'rate', dir: -1 };
+let BAOCAOSC_IMPACT_MONTH = ''; // '' -> mặc định lấy tháng mới nhất (VD: t12)
+
+/**
+ * Đảm bảo impactMonths có dữ liệu từ Service Account / Snapshot, render bộ chọn tháng + 2 bảng 5.1.2 & 5.1.3
+ */
+function renderBaoCaoScImpactBlock() {
+  if (!BAOCAOSC_STATE.impactMonths) {
+    if (typeof TIEP_TRIEN_KHAI_STATE !== 'undefined' && TIEP_TRIEN_KHAI_STATE.impactMonths) {
+      BAOCAOSC_STATE.impactMonths = TIEP_TRIEN_KHAI_STATE.impactMonths;
+    } else if (typeof SNAPSHOT_TIEP_TRIEN_KHAI !== 'undefined' && Array.isArray(SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges) && SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges[7]?.values && typeof parseImpactSourceIndustryMonths === 'function') {
+      BAOCAOSC_STATE.impactMonths = parseImpactSourceIndustryMonths(SNAPSHOT_TIEP_TRIEN_KHAI.valueRanges[7].values);
+    }
+  }
+
+  const impMonths = BAOCAOSC_STATE.impactMonths;
+  if (impMonths && Array.isArray(impMonths.months) && impMonths.months.length) {
+    if (!BAOCAOSC_IMPACT_MONTH || !impMonths.byKey[BAOCAOSC_IMPACT_MONTH]) {
+      BAOCAOSC_IMPACT_MONTH = impMonths.latestKey || impMonths.months[impMonths.months.length - 1].key;
+    }
+    const entry = impMonths.byKey[BAOCAOSC_IMPACT_MONTH];
+    if (entry) {
+      BAOCAOSC_STATE.impactDataSource = entry.sourceRows;
+      BAOCAOSC_STATE.impactIndustry = entry.industryRows;
+    }
+
+    // Cập nhật Pills chọn tháng (Tháng 11 / Tháng 12...)
+    const pillsEl = $('bscImpactMonthPills');
+    if (pillsEl) {
+      pillsEl.innerHTML = impMonths.months.map(m =>
+        `<button type="button" class="pill${m.key === BAOCAOSC_IMPACT_MONTH ? ' on' : ''}" onclick="selectBaoCaoScImpactMonth('${esc(m.key)}')">${esc(m.label)}</button>`
+      ).join('');
+    }
+    const badgeEl = $('bscImpactMonthBadge');
+    if (badgeEl && entry) {
+      badgeEl.textContent = `${entry.label} · Sheet Impact theo tệp /ngành hàng`;
+    }
+  }
+
+  const parsedSource = BAOCAOSC_STATE.impactDataSource ? normalizeImpactTableData(BAOCAOSC_STATE.impactDataSource) : null;
+  const parsedIndustry = BAOCAOSC_STATE.impactIndustry ? normalizeImpactTableData(BAOCAOSC_STATE.impactIndustry) : null;
+  renderBaoCaoScImpactSummaryCards(parsedSource, parsedIndustry);
+  if (parsedSource) renderImpactSourceTable(parsedSource);
+  if (parsedIndustry) renderImpactIndustryTable(parsedIndustry);
+}
+
+function selectBaoCaoScImpactMonth(monthKey) {
+  BAOCAOSC_IMPACT_MONTH = monthKey || '';
+  renderBaoCaoScImpactBlock();
+}
 
 function sortImpactSource(key) {
   if (BAOCAOSC_IMPACT_SOURCE_SORT.k === key) {
@@ -3019,11 +3093,14 @@ function renderBaoCaoScImpactSummaryCards(parsedSource, parsedIndustry) {
   const topIndVal = topInd ? `${esc(topInd.name)}` : '–';
   const topIndSub = topInd ? `Impact: ${topInd.rate.toFixed(2)}% (${topInd.impact}/${topInd.act} GH)` : '';
 
+  const mLabel = (BAOCAOSC_STATE.impactMonths?.byKey?.[BAOCAOSC_IMPACT_MONTH]?.label) || '';
+  const mTag = mLabel ? ` (${mLabel})` : '';
+
   box.innerHTML =
-    K('Impact Chung (Nguồn Data)', srcRateStr, srcSub, `color:${srcColor}`) +
-    K('Nguồn Hiệu Quả Nhất', topSrcVal, topSrcSub, 'color:#10b981') +
-    K('Impact Chung (Ngành Hàng)', indRateStr, indSub, `color:${indColor}`) +
-    K('Ngành Hiệu Quả Nhất', topIndVal, topIndSub, 'color:#8b5cf6');
+    K(`Impact Chung Nguồn Data${mTag}`, srcRateStr, srcSub, `color:${srcColor}`) +
+    K(`Nguồn Hiệu Quả Nhất${mTag}`, topSrcVal, topSrcSub, 'color:#10b981') +
+    K(`Impact Chung Ngành Hàng${mTag}`, indRateStr, indSub, `color:${indColor}`) +
+    K(`Ngành Hiệu Quả Nhất${mTag}`, topIndVal, topIndSub, 'color:#8b5cf6');
 }
 
 /**
@@ -3177,8 +3254,9 @@ function exportImpactSourceCsv() {
   const parsed = normalizeImpactTableData(BAOCAOSC_STATE.impactDataSource);
   if (!parsed) return;
 
+  const mLabel = (BAOCAOSC_STATE.impactMonths?.byKey?.[BAOCAOSC_IMPACT_MONTH]?.label) || '';
   const lines = [];
-  lines.push(['BÁO CÁO SC - MỤC 5.1.2: IMPACT THEO NGUỒN DATA']);
+  lines.push([`BÁO CÁO SC - MỤC 5.1.2: IMPACT THEO NGUỒN DATA${mLabel ? ' (' + mLabel.toUpperCase() + ')' : ''}`]);
   lines.push(['Xuất ngày: ' + new Date().toLocaleString('vi-VN')]);
   lines.push([]);
   lines.push(['STT', 'Tệp / Nguồn Data', 'Số Lượng ACT', 'Số Lượng Impact', 'Tỷ Lệ Impact (%)']);
@@ -3222,8 +3300,9 @@ function exportImpactIndustryCsv() {
   const parsed = normalizeImpactTableData(BAOCAOSC_STATE.impactIndustry);
   if (!parsed) return;
 
+  const mLabel = (BAOCAOSC_STATE.impactMonths?.byKey?.[BAOCAOSC_IMPACT_MONTH]?.label) || '';
   const lines = [];
-  lines.push(['BÁO CÁO SC - MỤC 5.1.3: IMPACT THEO NGÀNH HÀNG']);
+  lines.push([`BÁO CÁO SC - MỤC 5.1.3: IMPACT THEO NGÀNH HÀNG${mLabel ? ' (' + mLabel.toUpperCase() + ')' : ''}`]);
   lines.push(['Xuất ngày: ' + new Date().toLocaleString('vi-VN')]);
   lines.push([]);
   lines.push(['STT', 'Ngành Hàng', 'Số Lượng ACT', 'Số Lượng Impact', 'Tỷ Lệ Impact (%)']);

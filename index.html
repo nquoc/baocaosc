@@ -809,6 +809,15 @@
 
       <!-- 5.1.2 & 5.1.3: IMPACT THEO NGUỒN DATA & NGÀNH HÀNG -->
       <div id="bscSecImpactSourceIndustry" style="margin-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px;padding:10px 14px;border-radius:10px;background:var(--card);border:1px solid var(--line)">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="font-size:13.5px;font-weight:700;color:var(--tx-heading)">📅 Chọn tháng (5.1.2 &amp; 5.1.3):</span>
+            <div id="bscImpactMonthPills" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span id="bscImpactMonthBadge" class="badge" style="font-size:11px;background:rgba(16,185,129,0.15);color:#10b981;border:1px solid rgba(16,185,129,0.3)">Sheet Impact theo tệp /ngành hàng · Google Sheets API</span>
+          </div>
+        </div>
         <div class="grid kpis" id="bscImpactSummaryCards" style="margin-bottom:16px"></div>
 
         <div class="bsc-two-tables-grid">
@@ -1969,17 +1978,17 @@
 <!-- Scripts (Thứ tự nạp phụ thuộc chặt chẽ - Không dùng ES module để chạy offline file://) -->
 <script src="chart.umd.min.js"></script>
 <script src="snapshot.js"></script>
-<script src="js/snapshot_tiep_trien_khai.js?v=20261123_0940"></script>
+<script src="js/snapshot_tiep_trien_khai.js?v=20261205_1520"></script>
 <script src="js/snapshot_atc_offline.js?v=20261203_1645"></script>
-<script src="js/config.js?v=20261203_1645"></script>
+<script src="js/config.js?v=20261205_1520"></script>
 <script src="js/utils.js?v=20261109_1910"></script>
-<script src="js/google_sheets_service.js?v=20261123_0940"></script>
+<script src="js/google_sheets_service.js?v=20261205_1520"></script>
 <script src="js/tab_overview.js?v=20261109_1701"></script>
 <script src="js/tab_pivot.js?v=20261109_1701"></script>
 <script src="js/tab_muctieu.js?v=20261109_1701"></script>
 <script src="js/tab_kpi.js?v=20261109_1701"></script>
 <script src="js/tab_phancung.js?v=20261109_1701"></script>
-<script src="js/tab_baocaosc.js?v=20261123_0940"></script>
+<script src="js/tab_baocaosc.js?v=20261205_1520"></script>
 <script src="js/tab_kpionline.js?v=20261109_1701"></script>
 <script src="js/tab_impactonline.js?v=20261110_1410"></script>
 <script src="js/tab_atcoffline.js?v=20261203_1645"></script>
