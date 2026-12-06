@@ -6,7 +6,7 @@
   <title>Báo cáo tổng hợp SC</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon.png">
   <link rel="shortcut icon" href="favicon.ico">
-  <link rel="stylesheet" href="css/style.css?v=20261203_1645">
+  <link rel="stylesheet" href="css/style.css?v=20261205_1605">
 </head>
 <body>
 
@@ -56,6 +56,7 @@
       <span id="preloadIcon">⚡</span>
       <span id="preloadTxt">Nạp sẵn dữ liệu…</span>
     </span>
+    <button id="btnSwitchToNewUi" onclick="window.location.href='https://nquoc.github.io/newbaocaosc/new_dashboard.html'" class="btn-new-ui" title="Chuyển sang Giao diện mới (tách riêng hoàn toàn)">✨ Giao diện mới</button>
     <button id="btnLogoutBtn" onclick="handleLogout()" class="btn-logout" title="Đăng xuất và khóa bảo mật Dashboard" style="display:none">🔒 Khóa</button>
     <button id="themeToggleBtn" onclick="toggleTheme()" class="btn-theme" title="Chuyển chế độ Sáng / Tối">🌙 Tối</button>
     <button id="btnReloadAll" onclick="reloadAllDashboardData()" class="btn-reload-all" title="Xóa bộ nhớ đệm và làm mới 100% số liệu từ Google Sheets cho toàn bộ các tab">
@@ -1933,7 +1934,6 @@
         <div id="weeklyReportPreview" class="wr-preview-shell">
             <div class="wr-empty">⏳ Hệ thống tự động tổng hợp dữ liệu ngay khi mở tab Báo Cáo Điều Hành...</div>
         </div>
-    </div>
 </div>
 
 <p class="mut sm" style="line-height:1.6;margin-top:16px">
